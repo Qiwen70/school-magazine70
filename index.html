@@ -8,8 +8,10 @@
 :root{--bg:#2b2f36;--bar:#1f2227;--ink:#f1f3f5;--accent:#e0a526;}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow:hidden}
-#stage{position:absolute;inset:0 0 52px 0;display:flex;align-items:center;justify-content:center;perspective:2400px;touch-action:pan-y}
-#shift{transition:transform .6s ease}
+#stage{position:absolute;inset:0 0 52px 0;overflow:hidden;touch-action:none}
+#zoom{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#stage.zoomed{cursor:grab}
+#shift{transition:transform .6s ease;perspective:2400px}
 #book{position:relative;transform-style:preserve-3d}
 .leaf{position:absolute;top:0;left:50%;width:50%;height:100%;transform-origin:left center;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.55,.1,.25,1)}
 .leaf.flipped{transform:rotateY(-180deg)}
@@ -20,28 +22,46 @@ html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sa
 .front::after{background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(0,0,0,0) 7%)}
 .back::after{background:linear-gradient(270deg,rgba(0,0,0,.28),rgba(0,0,0,0) 7%)}
 .blank{background:transparent}
+.single .face::after{display:none}
 #book::before{content:"";position:absolute;inset:2% -1% -2% -1%;background:rgba(0,0,0,.45);filter:blur(28px);transform:translateZ(-40px)}
-#bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--bar);display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px}
-button{background:none;border:1px solid #4a505a;color:var(--ink);height:34px;min-width:38px;border-radius:6px;font-size:15px;cursor:pointer}
-button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.single::before{display:none}
+#bar{position:absolute;left:0;right:0;bottom:0;height:52px;background:var(--bar);display:flex;align-items:center;justify-content:safe center;gap:8px;padding:0 12px;overflow-x:auto;z-index:300}
+button{background:none;border:1px solid #4a505a;color:var(--ink);height:34px;min-width:38px;padding:0 8px;border-radius:6px;font-size:15px;cursor:pointer;white-space:nowrap;flex:none}
+button:hover:not(:disabled),button.on{border-color:var(--accent);color:var(--accent)}
 button:disabled{opacity:.3;cursor:default}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#jump{width:64px;height:34px;background:#14161a;border:1px solid #4a505a;color:var(--ink);border-radius:6px;text-align:center;font-size:15px}
-#label{font-size:14px;color:#aab0ba;min-width:64px;text-align:center}
-#err{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#5a1f1f;padding:10px 16px;border-radius:6px;display:none;font-size:14px;max-width:90%}
-@media(prefers-reduced-motion:reduce){.leaf,#shift{transition-duration:.01s}}
+#jump{width:56px;height:34px;background:#14161a;border:1px solid #4a505a;color:var(--ink);border-radius:6px;text-align:center;font-size:15px;flex:none}
+#label{font-size:14px;color:#aab0ba;min-width:64px;text-align:center;flex:none}
+.sep{width:1px;height:24px;background:#4a505a;flex:none}
+#toc{position:absolute;left:0;top:0;bottom:52px;width:270px;max-width:80%;background:var(--bar);transform:translateX(-100%);transition:transform .3s ease;overflow-y:auto;z-index:200;padding:14px 8px}
+#toc.open{transform:none}
+#toc h2{font-size:16px;padding:0 10px 10px;color:#aab0ba;font-weight:500}
+#toc button{display:flex;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:38px;padding:8px 10px;border:0;text-align:left;white-space:normal;line-height:1.4}
+#toc button.lv2{padding-left:26px;font-size:14px}
+#toc button.cur{background:#2d3139;color:var(--accent)}
+#toc span{color:#8a919c;flex:none}
+#err{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#5a1f1f;padding:10px 16px;border-radius:6px;display:none;font-size:14px;max-width:90%;z-index:400}
+@media(prefers-reduced-motion:reduce){.leaf,#shift,#toc{transition-duration:.01s}}
 </style>
 </head>
 <body>
-<div id="stage"><div id="shift"><div id="book"></div></div></div>
+<div id="stage"><div id="zoom"><div id="shift"><div id="book"></div></div></div></div>
+<nav id="toc" aria-label="目錄"></nav>
 <div id="err"></div>
 <div id="bar">
+  <button id="tocBtn" title="目錄">目錄</button>
+  <span class="sep"></span>
   <button id="first" title="第一頁">«</button>
   <button id="prev" title="上一頁（←）">‹</button>
   <input id="jump" inputmode="numeric" aria-label="跳到頁碼">
   <span id="label"></span>
   <button id="next" title="下一頁（→）">›</button>
   <button id="last" title="最後一頁">»</button>
+  <span class="sep"></span>
+  <button id="mode" title="切換單頁／雙頁檢視"></button>
+  <button id="zout" title="縮小（-）">－</button>
+  <button id="zin" title="放大（+）">＋</button>
+  <button id="zreset" title="還原大小">還原</button>
   <button id="fs" title="全螢幕">⛶</button>
 </div>
 
@@ -53,87 +73,152 @@ const CONFIG = {
   prefix: "page-",         // 檔名前綴，例如 page-01.jpg
   digits: 2,               // 頁碼位數：2 代表 01、02…；0 代表 1、2…
   ext: ".jpg",             // 副檔名
-  coverAlone: true,        // true：封面單頁；false：第 1、2 頁一開始就並排
-  rightToLeft: false,      // 直書右翻書請改 true（尚未支援，保留）
-  accent: "#e0a526",       // 強調色（按鈕懸停、焦點框）
-  background: "#2b2f36"    // 背景色
+  coverAlone: true,        // 雙頁檢視時，true：封面單頁；false：第 1、2 頁並排
+  defaultMode: "auto",     // "auto"（手機單頁、電腦雙頁）、"single"、"double"
+  accent: "#e0a526",       // 強調色
+  background: "#2b2f36",   // 背景色
+  /* 目錄：title 是標題，page 是對應頁碼，level: 2 代表縮排的次標題 */
+  toc: [
+    { title: "封面", page: 1 },
+    { title: "校長的話", page: 3 },
+    { title: "校園活動", page: 6 },
+    { title: "社團成果", page: 8, level: 2 },
+    { title: "畢業專題", page: 20 }
+  ]
 };
 /* ===================================== */
 
+const $ = id => document.getElementById(id);
 document.documentElement.style.setProperty("--accent", CONFIG.accent);
 document.documentElement.style.setProperty("--bg", CONFIG.background);
 
 const N = CONFIG.totalPages;
+const pages = Array.from({ length: N }, (_, i) => i + 1);
 const url = n => CONFIG.folder + CONFIG.prefix + (CONFIG.digits ? String(n).padStart(CONFIG.digits, "0") : n) + CONFIG.ext;
-const P = CONFIG.coverAlone ? [] : [null];           // 虛擬頁序列
-for (let i = 1; i <= N; i++) P.push(i);
-const L = Math.ceil(P.length / 2);
-const minJ = CONFIG.coverAlone ? 0 : 1;
-const maxJ = Math.floor(P.length / 2);
-let j = minJ, ratio = 1.414, W = 300, H = 424;
+const book = $("book"), shift = $("shift"), jump = $("jump"), stage = $("stage");
+let mode, P, L, minJ, maxJ, j = 0, ratio = 1.414, W = 300, H = 424, leaves = [];
+let z = 1, px = 0, py = 0;
 
-const $ = id => document.getElementById(id);
-const book = $("book"), shift = $("shift"), jump = $("jump");
-const leaves = [];
+function showErr(msg) { const e = $("err"); e.style.display = "block"; e.textContent = msg; }
 
-function face(cls, pageNo) {
+function face(cls, n) {
   const d = document.createElement("div");
-  d.className = "face " + cls + (pageNo ? "" : " blank");
-  if (pageNo) {
+  d.className = "face " + cls + (n ? "" : " blank");
+  if (n) {
     const im = document.createElement("img");
-    im.alt = "第 " + pageNo + " 頁"; im.draggable = false; im.dataset.src = url(pageNo);
-    im.onerror = () => { const e = $("err"); e.style.display = "block"; e.textContent = "找不到圖片：" + im.dataset.src + "（請檢查檔名與資料夾）"; };
+    im.alt = "第 " + n + " 頁"; im.draggable = false; im.dataset.src = url(n);
+    im.onerror = () => showErr("找不到圖片：" + im.dataset.src + "（請檢查檔名與資料夾）");
     d.appendChild(im);
   }
   return d;
 }
-for (let k = 0; k < L; k++) {
-  const el = document.createElement("div");
-  el.className = "leaf";
-  el.appendChild(face("front", P[2 * k]));
-  el.appendChild(face("back", P[2 * k + 1]));
-  book.appendChild(el); leaves.push(el);
+
+function buildBook() {
+  book.innerHTML = ""; leaves = [];
+  book.className = mode;
+  P = mode === "single" ? pages.flatMap(n => [n, null]) : (CONFIG.coverAlone ? [] : [null]).concat(pages);
+  L = Math.ceil(P.length / 2);
+  minJ = mode === "single" ? 0 : (CONFIG.coverAlone ? 0 : 1);
+  maxJ = mode === "single" ? N - 1 : Math.floor(P.length / 2);
+  for (let k = 0; k < L; k++) {
+    const el = document.createElement("div");
+    el.className = "leaf";
+    el.append(face("front", P[2 * k]), face("back", P[2 * k + 1]));
+    book.appendChild(el); leaves.push(el);
+  }
+  $("mode").textContent = mode === "single" ? "改雙頁" : "改單頁";
 }
 
-function load(spread) {
-  for (let s = spread - 2; s <= spread + 2; s++) {
-    [leaves[s - 1], leaves[s]].forEach(lf => lf && lf.querySelectorAll("img").forEach(im => { if (!im.src && im.dataset.src) im.src = im.dataset.src; }));
-  }
+function load(s) {
+  for (let i = s - 2; i <= s + 2; i++)
+    [leaves[i - 1], leaves[i]].forEach(lf => lf && lf.querySelectorAll("img").forEach(im => { if (!im.src && im.dataset.src) im.src = im.dataset.src; }));
 }
 
 function layout() {
   const sw = innerWidth, sh = innerHeight - 52;
-  const wide = sw >= 640;
-  W = Math.min(wide ? (sw - 32) / 2 : sw - 16, (sh - 24) * ratio);
-  W = Math.max(W, 120); H = W / ratio;
+  W = mode === "single" ? Math.min(sw - 16, (sh - 24) * ratio) : Math.min((sw - 16) / 2, (sh - 24) * ratio);
+  W = Math.max(W, 100); H = W / ratio;
   book.style.width = W * 2 + "px"; book.style.height = H + "px";
 }
 
+function current() { return P[2 * j - 1] || P[2 * j] || 1; }
+
 function render(animate = true) {
   leaves.forEach((lf, k) => {
-    const flipped = k < j;
-    lf.classList.toggle("flipped", flipped);
+    const f = k < j;
+    lf.classList.toggle("flipped", f);
     lf.style.zIndex = 100;
-    setTimeout(() => { lf.style.zIndex = flipped ? k : L - k; }, animate ? 450 : 0);
+    setTimeout(() => { lf.style.zIndex = f ? k : L - k; }, animate ? 450 : 0);
   });
   const left = P[2 * j - 1], right = P[2 * j];
   shift.style.transform = !left ? `translateX(${-W / 2}px)` : !right ? `translateX(${W / 2}px)` : "none";
   const shown = [left, right].filter(Boolean);
-  const text = shown.length === 2 ? shown[0] + "–" + shown[1] : String(shown[0]);
-  $("label").textContent = text + " / " + N;
+  $("label").textContent = (shown.length === 2 ? shown[0] + "–" + shown[1] : shown[0]) + " / " + N;
   jump.value = shown[0];
   $("prev").disabled = $("first").disabled = j <= minJ;
   $("next").disabled = $("last").disabled = j >= maxJ;
-  load(j);
+  load(j); markToc(Math.max(...shown));
 }
 
-const go = t => { j = Math.max(minJ, Math.min(maxJ, t)); render(); };
-const toPage = n => { n = Math.max(1, Math.min(N, n)); go(Math.floor((P.indexOf(n)+1) / 2)); };
+function go(t) { j = Math.max(minJ, Math.min(maxJ, t)); render(); }
+function toPage(n, animate = true) {
+  n = Math.max(1, Math.min(N, n));
+  const i = P.indexOf(n);
+  j = Math.max(minJ, Math.min(maxJ, mode === "single" ? n - 1 : Math.floor((i + 1) / 2)));
+  render(animate);
+}
 
+function setMode(m) {
+  const cur = book.childElementCount ? current() : 1;
+  mode = m; buildBook(); resetZoom(); layout(); toPage(cur, false);
+}
+
+/* ---------- 放大與平移 ---------- */
+function applyZoom() {
+  $("zoom").style.transform = `translate(${px}px,${py}px) scale(${z})`;
+  stage.classList.toggle("zoomed", z > 1);
+  $("zreset").classList.toggle("on", z > 1);
+}
+function zoomAt(cx, cy, nz) {
+  nz = Math.max(1, Math.min(5, nz));
+  if (nz === 1) { px = py = 0; }
+  else { const f = nz / z; px = cx - (cx - px) * f; py = cy - (cy - py) * f; }
+  z = nz; applyZoom();
+}
+function resetZoom() { z = 1; px = py = 0; applyZoom(); }
+
+/* ---------- 目錄 ---------- */
+const toc = $("toc");
+if (!CONFIG.toc.length) { $("tocBtn").style.display = "none"; }
+else {
+  toc.innerHTML = "<h2>目錄</h2>";
+  CONFIG.toc.forEach(t => {
+    const b = document.createElement("button");
+    b.className = t.level === 2 ? "lv2" : "";
+    b.dataset.page = t.page;
+    b.innerHTML = "<b style='font-weight:400'></b><span></span>";
+    b.firstChild.textContent = t.title; b.lastChild.textContent = t.page;
+    b.onclick = () => { toPage(t.page); if (innerWidth < 900) toc.classList.remove("open"); };
+    toc.appendChild(b);
+  });
+}
+function markToc(maxShown) {
+  const items = [...toc.querySelectorAll("button")];
+  let cur = null;
+  items.forEach(b => { b.classList.remove("cur"); if (+b.dataset.page <= maxShown) cur = b; });
+  if (cur) cur.classList.add("cur");
+}
+$("tocBtn").onclick = () => { toc.classList.toggle("open"); $("tocBtn").classList.toggle("on"); };
+
+/* ---------- 控制 ---------- */
 $("next").onclick = () => go(j + 1);
 $("prev").onclick = () => go(j - 1);
 $("first").onclick = () => go(minJ);
 $("last").onclick = () => go(maxJ);
+$("mode").onclick = () => setMode(mode === "single" ? "double" : "single");
+$("zin").onclick = () => zoomAt(0, 0, z * 1.4);
+$("zout").onclick = () => zoomAt(0, 0, z / 1.4);
+$("zreset").onclick = resetZoom;
 jump.onchange = () => { const n = parseInt(jump.value, 10); if (n) toPage(n); else render(false); };
 jump.onfocus = () => jump.select();
 $("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
@@ -144,25 +229,53 @@ addEventListener("keydown", e => {
   if (e.key === "ArrowLeft" || e.key === "PageUp") go(j - 1);
   if (e.key === "Home") go(minJ);
   if (e.key === "End") go(maxJ);
+  if (e.key === "+" || e.key === "=") zoomAt(0, 0, z * 1.4);
+  if (e.key === "-") zoomAt(0, 0, z / 1.4);
+  if (e.key === "0") resetZoom();
 });
 
-/* 點擊書頁左右半邊翻頁、手指滑動翻頁 */
-let sx = null, moved = false;
-$("stage").addEventListener("pointerdown", e => { sx = e.clientX; moved = false; });
-$("stage").addEventListener("pointerup", e => {
-  if (sx === null) return;
-  const dx = e.clientX - sx; sx = null;
-  if (Math.abs(dx) > 40) { go(dx < 0 ? j + 1 : j - 1); return; }
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  zoomAt(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+}, { passive: false });
+
+/* 點擊左右半邊翻頁、滑動翻頁、放大後拖曳平移、雙指縮放 */
+const ptrs = new Map(); let pinched = false, startX = 0, startY = 0;
+stage.addEventListener("pointerdown", e => {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) { startX = e.clientX; startY = e.clientY; pinched = false; } else pinched = true;
+});
+stage.addEventListener("pointermove", e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y);
+    p.x = e.clientX; p.y = e.clientY;
+    const d1 = Math.hypot(a.x - b.x, a.y - b.y), r = stage.getBoundingClientRect();
+    if (d0 > 0) zoomAt((a.x + b.x) / 2 - r.left - r.width / 2, (a.y + b.y) / 2 - r.top - r.height / 2, z * d1 / d0);
+    return;
+  }
+  if (z > 1) { px += e.clientX - p.x; py += e.clientY - p.y; applyZoom(); }
+  p.x = e.clientX; p.y = e.clientY;
+});
+function endPtr(e) {
+  if (!ptrs.delete(e.pointerId) || ptrs.size || pinched || z > 1) return;
+  const dx = e.clientX - startX, dy = e.clientY - startY;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { go(dx < 0 ? j + 1 : j - 1); return; }
+  if (Math.hypot(dx, dy) > 10) return;
   const r = book.getBoundingClientRect();
-  if (e.clientX >= r.left && e.clientX <= r.right) go(e.clientX > r.left + r.width / 2 ? j + 1 : j - 1);
-});
-addEventListener("resize", () => { layout(); render(false); });
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+    go(e.clientX > r.left + r.width / 2 ? j + 1 : j - 1);
+}
+stage.addEventListener("pointerup", endPtr);
+stage.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); });
+addEventListener("resize", () => { layout(); resetZoom(); render(false); });
 
-/* 依第一張圖片的長寬比決定書頁比例 */
+/* ---------- 啟動 ---------- */
+setMode(CONFIG.defaultMode === "auto" ? (innerWidth < 640 ? "single" : "double") : CONFIG.defaultMode);
 const probe = new Image();
 probe.onload = () => { ratio = probe.naturalWidth / probe.naturalHeight; layout(); render(false); };
-probe.onerror = () => { layout(); render(false); const e = $("err"); e.style.display = "block"; e.textContent = "找不到圖片：" + probe.src + "（請檢查 CONFIG 的資料夾與檔名設定）"; };
-layout(); render(false);
+probe.onerror = () => showErr("找不到圖片：" + probe.src + "（請檢查 CONFIG 的資料夾與檔名設定）");
 probe.src = url(1);
 </script>
 </body>
