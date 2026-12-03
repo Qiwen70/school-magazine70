@@ -38,6 +38,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 #toc h2{font-size:16px;padding:0 10px 10px;color:#aab0ba;font-weight:500}
 #toc button{display:flex;justify-content:space-between;gap:12px;width:100%;height:auto;min-height:38px;padding:8px 10px;border:0;text-align:left;white-space:normal;line-height:1.4}
 #toc button.lv2{padding-left:26px;font-size:14px}
+#toc button.par{color:var(--accent)}
+#toc .row{display:flex;align-items:stretch}
+#toc .row .ent{flex:1;width:auto}
+#toc .tg{width:34px;min-width:34px;flex:none;justify-content:center;align-items:center;padding:0;color:#aab0ba}
+#toc .sub{display:none}
+#toc .grp.open .sub{display:block}
 #toc button.cur{background:#2d3139;color:var(--accent)}
 #toc span{color:#8a919c;flex:none}
 #err{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#5a1f1f;padding:10px 16px;border-radius:6px;display:none;font-size:14px;max-width:90%;z-index:400}
@@ -76,28 +82,74 @@ const CONFIG = {
   coverAlone: true,        // 雙頁檢視時，true：封面單頁；false：第 1、2 頁並排
   defaultMode: "auto",     // "auto"（手機單頁、電腦雙頁）、"single"、"double"
   accent: "#e0a526",       // 強調色
-  background: "#2b2f36",   // 背景色
-  /* 目錄：title 是標題，page 是對應頁碼，level: 2 代表縮排的次標題 */
+  background: "#2b2f36",   // 背景色（圖片載入前或找不到圖片時顯示）
+  backgroundDesktop: "bg1.png",  // 橫式畫面（電腦）的背景圖，不用請填 ""
+  backgroundMobile: "bg2.png",   // 直式畫面（手機）的背景圖，不用請填 ""
+  tocExpanded: false,      // 目錄一開始是否全部展開（false：全部收合）
+  /* 目錄：title 是標題，page 是對應頁碼。
+     有次標題的項目加上 children，就會出現可展開／收合的箭頭 */
   toc: [
     { title: "封面", page: 1 },
     { title: "目錄頁", page: 2 },
     { title: "學校沿革", page: 4 },
-    { title: "校長的祝福-楊曼華", page: 5,},
-    { title: "校長的祝福-陳正忠", page: 6,}, 
-    { title: "校長的祝福-劉淑媛", page: 7,},
-    { title: "家長會長的祝福-李榮梅", page: 8,},
+    { title: "校長的祝福", page: 5,children: [
+    { title: "楊曼華 校長的祝福", page: 5 },
+    { title: "陳正忠 校長的祝福", page: 6 },
+    { title: "劉淑媛 校長的祝福", page: 7 },
+      ] },
+        { title: "家長會長的祝福-李榮梅", page: 8,},
     { title: "歷任教職員合照", page: 15,},
     { title: "58屆-67屆畢業校友芳名錄", page: 20,},
     { title: "榮譽榜", page: 30,},
     { title: "活動剪影", page: 37,},
-    { title: "班級成果", page: 45 }
-  ]
+    { title: "班級成果", page: 45,children: [
+    { title: "101", page: 45 },
+    { title: "102", page: 47 },
+    { title: "201", page: 49 },
+    { title: "202", page: 51 }, 
+    { title: "301", page: 53 },
+    { title: "302", page: 55 },
+    { title: "303", page: 57 },
+    { title: "401", page: 59 },
+    { title: "402", page: 61 },
+    { title: "403", page: 63 },
+    { title: "501", page: 65 },
+    { title: "502", page: 67 },
+    { title: "503", page: 69 },
+    { title: "601", page: 71 },
+    { title: "602", page: 73 },
+    { title: "603", page: 75 },
+    { title: "香草屋", page:77 },
+    { title: "綠茵屋", page: 79 },
+    { title: "白雲屋", page: 81 },
+    { title: "彩虹屋", page:83 },
+    { title: "甜甜屋", page:85 },
+    { title: "樂學班", page:87 },
+    { title: "潛能開發班", page:88 },
+    { title: "學前巡迴輔導班", page:89 },
+    { title: "進修部", page:90 }
+    ] },
+    { title: "封底", page:94 },
+  
+  ],
+
 };
 /* ===================================== */
 
 const $ = id => document.getElementById(id);
 document.documentElement.style.setProperty("--accent", CONFIG.accent);
 document.documentElement.style.setProperty("--bg", CONFIG.background);
+
+/* 依畫面方向切換背景：直式用手機圖，橫式用電腦圖 */
+function applyBg() {
+  const img = innerHeight > innerWidth ? CONFIG.backgroundMobile : CONFIG.backgroundDesktop;
+  const s = document.body.style;
+  s.backgroundImage = img ? "url('" + img + "')" : "none";
+  s.backgroundSize = "cover";
+  s.backgroundPosition = "center";
+  s.backgroundRepeat = "no-repeat";
+}
+applyBg();
 
 const N = CONFIG.totalPages;
 const pages = Array.from({ length: N }, (_, i) => i + 1);
@@ -199,21 +251,37 @@ const toc = $("toc");
 if (!CONFIG.toc.length) { $("tocBtn").style.display = "none"; }
 else {
   toc.innerHTML = "<h2>目錄</h2>";
-  CONFIG.toc.forEach(t => {
+  const mk = (t, cls) => {
     const b = document.createElement("button");
-    b.className = t.level === 2 ? "lv2" : "";
-    b.dataset.page = t.page;
+    b.className = cls; b.dataset.page = t.page;
     b.innerHTML = "<b style='font-weight:400'></b><span></span>";
     b.firstChild.textContent = t.title; b.lastChild.textContent = t.page;
     b.onclick = () => { toPage(t.page); if (innerWidth < 900) toc.classList.remove("open"); };
-    toc.appendChild(b);
+    return b;
+  };
+  CONFIG.toc.forEach(t => {
+    if (!t.children || !t.children.length) { toc.appendChild(mk(t, "ent" + (t.level === 2 ? " lv2" : ""))); return; }
+    const g = document.createElement("div");
+    g.className = "grp" + (CONFIG.tocExpanded ? " open" : "");
+    const row = document.createElement("div"); row.className = "row";
+    const tg = document.createElement("button");
+    tg.className = "tg"; tg.title = "展開／收合"; tg.setAttribute("aria-label", "展開或收合 " + t.title);
+    tg.textContent = CONFIG.tocExpanded ? "▾" : "▸";
+    tg.onclick = () => { tg.textContent = g.classList.toggle("open") ? "▾" : "▸"; };
+    row.append(tg, mk(t, "ent"));
+    const sub = document.createElement("div"); sub.className = "sub";
+    t.children.forEach(c => sub.appendChild(mk(c, "ent lv2")));
+    g.append(row, sub); toc.appendChild(g);
   });
 }
 function markToc(maxShown) {
-  const items = [...toc.querySelectorAll("button")];
+  const items = [...toc.querySelectorAll("button[data-page]")];
   let cur = null;
-  items.forEach(b => { b.classList.remove("cur"); if (+b.dataset.page <= maxShown) cur = b; });
-  if (cur) cur.classList.add("cur");
+  items.forEach(b => { b.classList.remove("cur", "par"); if (+b.dataset.page <= maxShown) cur = b; });
+  if (!cur) return;
+  cur.classList.add("cur");
+  const g = cur.classList.contains("lv2") && cur.closest(".grp");
+  if (g) g.querySelector(".row .ent").classList.add("par");
 }
 $("tocBtn").onclick = () => { toc.classList.toggle("open"); $("tocBtn").classList.toggle("on"); };
 
@@ -276,7 +344,7 @@ function endPtr(e) {
 }
 stage.addEventListener("pointerup", endPtr);
 stage.addEventListener("pointercancel", e => { ptrs.delete(e.pointerId); });
-addEventListener("resize", () => { layout(); resetZoom(); render(false); });
+addEventListener("resize", () => { applyBg(); layout(); resetZoom(); render(false); });
 
 /* ---------- 啟動 ---------- */
 setMode(CONFIG.defaultMode === "auto" ? (innerWidth < 640 ? "single" : "double") : CONFIG.defaultMode);
