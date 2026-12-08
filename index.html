@@ -172,6 +172,32 @@ function applyBg() {
 }
 applyBg();
 
+/* ---------- 瀏覽人數統計 ---------- */
+(function () {
+  const a = CONFIG.analytics || {};
+  const add = (src, attrs) => {
+    const s = document.createElement("script"); s.async = true; s.src = src;
+    Object.entries(attrs || {}).forEach(([k, v]) => s.setAttribute(k, v));
+    document.head.appendChild(s);
+  };
+  if (a.goatcounter) add("https://gc.zgo.at/count.js", { "data-goatcounter": "https://" + a.goatcounter + ".goatcounter.com/count" });
+  if (a.ga4) {
+    add("https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(a.ga4));
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag("js", new Date()); gtag("config", a.ga4);
+  }
+})();
+let lastTracked = 0;
+function trackPage(n) {
+  if (!n || n === lastTracked) return;
+  lastTracked = n;
+  try {
+    if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: "page-" + n, title: "第 " + n + " 頁", event: true });
+    if (window.gtag) gtag("event", "ebook_page", { page_number: n });
+  } catch (e) {}
+}
+
 const N = CONFIG.totalPages;
 const pages = Array.from({ length: N }, (_, i) => i + 1);
 const url = n => CONFIG.folder + CONFIG.prefix + (CONFIG.digits ? String(n).padStart(CONFIG.digits, "0") : n) + CONFIG.ext;
@@ -214,7 +240,11 @@ function face(cls, n) {
       d.appendChild(c);
     } else {
       const im = document.createElement("img");
+<<<<<<< HEAD
       im.alt = "第 " + n + " 頁"; im.draggable = false; im.decoding = "async"; im.dataset.src = url(n);
+=======
+      im.alt = "第 " + n + " 頁"; im.draggable = false; im.dataset.src = url(n);
+>>>>>>> 63756cb8a535700e71be09e32990b65ae34334ee
       im.onerror = () => showErr("找不到圖片：" + im.dataset.src + "（請檢查檔名與資料夾）");
       d.appendChild(im);
     }
@@ -300,7 +330,11 @@ function render(animate = true) {
   jump.value = shown[0];
   $("prev").disabled = $("first").disabled = j <= minJ;
   $("next").disabled = $("last").disabled = j >= maxJ;
+<<<<<<< HEAD
   load(j); markToc(Math.max(...shown)); showPlay(animate);
+=======
+  load(j); markToc(Math.max(...shown)); showPlay(animate); trackPage(current());
+>>>>>>> 63756cb8a535700e71be09e32990b65ae34334ee
 }
 
 function go(t) { j = Math.max(minJ, Math.min(maxJ, t)); render(); }
