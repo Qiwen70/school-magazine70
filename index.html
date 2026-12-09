@@ -187,7 +187,16 @@ const vidOf = n => (CONFIG.videos || []).find(v => v.page === n);
 const ytId = s => { const m = String(s).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : String(s).trim(); };
 function openVideo(v) {
   vbox.innerHTML = "";
-  if (v.youtube) {
+  const r = String(v.ratio || "16/9").split("/").map(Number);
+  const rw = r[0] > 0 && r[1] > 0 ? r[0] : 16, rh = r[0] > 0 && r[1] > 0 ? r[1] : 9;
+  vbox.style.aspectRatio = rw + "/" + rh;
+  vbox.style.width = "min(92vw, calc(82vh * " + rw + " / " + rh + "))";
+  if (v.facebook) {
+    const f = document.createElement("iframe");
+    f.src = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(String(v.facebook).trim()) + "&show_text=false&autoplay=true";
+    f.allow = "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen"; f.allowFullscreen = true; f.title = v.title || "影片";
+    vbox.appendChild(f);
+  } else if (v.youtube) {
     const f = document.createElement("iframe");
     f.src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(ytId(v.youtube)) + "?autoplay=1&rel=0";
     f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture"; f.allowFullscreen = true; f.title = v.title || "影片";
